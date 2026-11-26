@@ -41,7 +41,7 @@
 // MUTATION fixture stimulus red NMH_MUTATE=C12: the program stores $DEAD instead of $BEEF at result+2 -> FAIL fixture; NOT GRADED none; fx68k 16 passed, 1 failed, 0 lines not graded; TG68K 16 passed, 1 failed, 0 lines not graded
 // MUTATION DONE stimulus red NMH_MUTATE=NODONE: the program stops in an endless loop right before its DONE store, so every line that grades the run prints NOT GRADED while R1, which has its own capture, still reads PASS -> FAIL DONE; NOT GRADED PC6 PC1 PC2 PC3 PC4 PC5-BOUNDS PC5 R5 P1 P2 P3 P4; fx68k 4 passed, 1 failed, 12 lines not graded; TG68K 4 passed, 1 failed, 12 lines not graded
 // MUTATION prog.bin stimulus red NMH_MUTATE=NOPROG: no program image of that name exists, so nothing runs and every line that depends on the run prints NOT GRADED while R1, which has its own capture, still reads PASS -> FAIL prog.bin; NOT GRADED cpu_nrst_out DONE fixture PC6 PC1 PC2 PC3 PC4 PC5-BOUNDS PC5 R5 P1 P2 P3 P4; fx68k 1 passed, 1 failed, 15 lines not graded; TG68K 1 passed, 1 failed, 15 lines not graded
-// MUTATION cpu_nrst_out none impossible: unfalsifiable at this package's boundary -- the release happens in boot(), before the program's first instruction runs, and no stimulus of this package (the program image, the chip-RAM data, the Copper list) is an input of it; every selector above prints it PASS
+// MUTATION cpu_nrst_out none impossible: unfalsifiable at this package's boundary -- the release happens in boot(), before the program's first instruction runs, and no stimulus of this package (the program image, the chip-RAM data, the Copper list) is an input of it; every selector that loads an image prints it PASS
 //
 //
 
@@ -148,7 +148,12 @@ uint32_t word_addr(uint32_t byte_addr) { return byte_addr / 2; }
 // video port's blanked output, never a REF pixel that happens to carry
 // U=(0,0,0).
 const uint16_t kRef[16] = {
-    0x0AAA,0x0CCC,0x0000,0x0000,0x0333,0x0FFF,0x0333,0x0333,
+    0x0AAA,0x0EEE,0x0222,0x0222,0x0BBB,0x0FFF,0x0333,0x0333,
+    0x0888,0x0CCC,0x0000,0x0000,0x0888,0x0CCC,0x0000,0x0000
+};
+// C13's REF: colour 0 = $0000 (all letters 0), the page-consistent vector for it
+const uint16_t kRefC13[16] = {
+    0x0000,0x0CCC,0x0000,0x0000,0x0333,0x0FFF,0x0333,0x0333,
     0x0000,0x0CCC,0x0000,0x0000,0x0000,0x0CCC,0x0000,0x0000
 };
 const uint16_t kB0[16] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
@@ -287,7 +292,7 @@ CopperBuild build_copper(Mut mut) {
     const size_t c19_cop2lc = w.size();
     if (mut==Mut::C19) pushl(0x084, 0);                       // COP2LCH/L <- patched below to the end of band 1's chunk (p.26)
 
-    for (int i=0;i<16;++i) push(0x180+2*i, (i==0 && mut==Mut::C13) ? 0x0000 : kRef[i]); // COLOR00-15 <- REF (C13: COLOR00 = $0000)
+    for (int i=0;i<16;++i) push(0x180+2*i, mut==Mut::C13 ? kRefC13[i] : kRef[i]); // COLOR00-15 <- REF (C13: colour 0 = $0000, kRefC13)
     cb.mark["band0_start"] = w.size();
     for (int i=0;i<16;++i) push(0x1A0+2*i, kBandUpper[0][i]); // COLOR16-31 <- band0
     cb.mark["top_end"] = w.size();
