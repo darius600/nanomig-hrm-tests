@@ -121,10 +121,10 @@ On both cores, before MS the Copper reads D's two words at $001600 and $001602 a
 [`integration/ch6-dma-priority-load`](../../integration/ch6-dma-priority-load) meets the same order in a setup of its own and prints it as a measurement, not graded. `prog_load_literal.s`, `prog_load.s` assembled with `LITERAL`, turns all DMA off (`prog_load.s:89`), waits for line $20 (`prog_load.s:104-110`), writes COP1LC = L1 ($10100), then COP2LC = L0 ($10000) and the COPJMP2 strobe (`prog_load.s:165-172`), and only then turns Copper DMA on; the test takes the first Copper fetch after the CPU's read of the DMACON value. On both cores it is at L1, COP1LC's address, where p. 26's COPJMP2 names COP2LC's L0. `SETUP-ORDER` is printed at `test_ch6_dma_priority_load.cpp:1607`; the package is 34 passed, 0 failed on fx68k and on TG68K, and no graded line depends on the strobe. fx68k prints:
 
 ```text
-MEASURED: SETUP-ORDER (NM-HRM-073), COP1LC = L1 written at S4.7, then COP2LC = L0 and COPJMP2, before Copper DMA is on (prog_load_literal.s): the first Copper fetch after the CPU's read of the DMACON value is at address $10100 at cycle 2336377 (60 clk_sys after that read; p.26: "COPJMP2/Restart Copper from address contained in COP2LC", COP2LC is L0 = $10000, so the first fetch is not at COP2LC; L1 is $10100); field F starts at cycle 2336377, the CPU variant word is read at cycle 2337333, sprite DMA has 0 fetches in field F
+MEASURED: SETUP-ORDER (NM-HRM-073), COP1LC = L1 written at S4.7, then COP2LC = L0 and COPJMP2, before Copper DMA is on (prog_load_literal.s): the first Copper fetch after the CPU's read of the DMACON value is at address $10100 at cycle 2336441 (60 clk_sys after that read; p.26: "COPJMP2/Restart Copper from address contained in COP2LC", COP2LC is L0 = $10000, so the first fetch is not at COP2LC; L1 is $10100); field F starts at cycle 2336441, the CPU variant word is read at cycle 2337397, sprite DMA has 0 fetches in field F
 ```
 
-TG68K's line differs only in its cycle numbers: the first fetch, at $10100, and the start of field F are both at cycle 2336265, and the variant word is read at cycle 2337093.
+TG68K's line differs only in its cycle numbers: the first fetch, at $10100, and the start of field F are both at cycle 2336249, and the variant word is read at cycle 2337061.
 
 ## Risks and unknowns
 
