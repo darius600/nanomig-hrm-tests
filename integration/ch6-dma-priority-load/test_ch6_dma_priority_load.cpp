@@ -6,8 +6,10 @@
 // Both cores gave the same result for every record below (the numbers in a record are the same on both cores unless two are given).
 //
 // Kinds of record (SPECIFICATION.md 4.5): a PRIORITY CONTRAST is a stimulus a page predicts to reverse the order under test (none exists for P1-P6, each record
-// says why); a COMPARATOR CONTROL changes the subject of a comparison and shows that the comparator sees a displaced fetch; a POPULATION CONTROL removes or
-// moves a requester or channel and shows that a population gate can fail; a PAIR GATE applies C1 or C7 to the demand run of a pair of 1.8.
+// says why); a COMPARATOR CONTROL changes the subject of a comparison and shows that the comparator sees the changed subject (P1 and P4 are the controls whose first
+// mismatches are fetches displaced in time; P2, P3 and CJ-STEALS change the word of item 5 itself and are red by construction); a POPULATION CONTROL removes or
+// moves a requester or channel and shows that a population gate can fail; a PAIR GATE applies C1 or C7 to the demand run of a pair of 1.8; an IMPLEMENTATION record
+// is the package run against the private RTL copy of bltabovecop.patch (make bltabovecop-test-fx68k, make bltabovecop-test-tg68k), which serves the blitter before the Copper.
 //
 // MUTATION FIXTURE stimulus red NMH_MUTATE=FIXTURE: prog_load_fixture_mut.s stores $DEAD instead of $BEEF; FIXTURE reads FAIL
 // MUTATION FIG69 stimulus red NMH_MUTATE=FIG69: NOFIX assembled with HTOTAL = $E4 and BEAMCON0 = $00A0 written at S1 (prog_load_htotal.s; p.304-305); FIG69 reads FAIL (line period 1832 clk_sys, not 1816; the program reaches DONE and field F is found); P1, C7 read NOT GRADED; every other line PASS
@@ -15,21 +17,22 @@
 // MUTATION C2 stimulus red NMH_MUTATE=C2: the BLT program writes DMACON $83FF while $87FF is declared; C2 reads FAIL; P1 not graded; C1, C3, C4, C6, C7 stay PASS
 // MUTATION C3 stimulus red NMH_MUTATE=C3: the BLT run with CPU = LOOP; C3 reads FAIL; P1 not graded; the other C lines stay PASS
 // MUTATION C4 stimulus red NMH_MUTATE=C4: the last stream MOVE of the BLT run replaced by the WAIT $F801,$FF00; C4 reads FAIL (C3 stays PASS); P1 not graded
-// MUTATION C5 stimulus red NMH_MUTATE=C5: the CPU run with DELAY = 11500 (the S4.13 count-down); the CPU variant word is read at cycle 2858805 (fx68k) or 2891709 (TG68K), after field F starts (cycle 2841873) and before its first bitplane fetch (cycle 2922217); C5 reads FAIL; P2-a stays PASS (the loop runs through the rest of field F); P2 not graded; C1, C2, C3, C4, C6, C7 stay PASS
-// MUTATION C6 stimulus red NMH_MUTATE=C6: the CPU run writes the handler address to $6E; C6 reads FAIL; C1 stays PASS (it ends at the read of the vector address); P2 not graded
+// MUTATION C5 stimulus red NMH_MUTATE=C5: the CPU run with DELAY = 11500 on fx68k and 17000 on TG68K (the S4.13 count-down costs about 45 clk_sys per iteration on fx68k and about 32 on TG68K, measured: 521536 clk_sys for 11500 iterations on fx68k, 546568 for 17000 on TG68K); the CPU variant word is read at cycle 2858845 (fx68k) or 2883661 (TG68K), after field F starts (cycle 2841873) and before its first bitplane fetch (cycle 2922217); C5 reads FAIL; P2-a stays PASS (the loop runs through the rest of field F); P2 not graded; C1, C2, C3, C4, C6, C7 stay PASS; 11 passed 1 failed on both cores
+// MUTATION C6 stimulus red NMH_MUTATE=C6: the CPU run (a LOOP run, which does not need the vector) writes the handler address to $6E; C6 reads FAIL through the vector word read back in the CPU run (P2 evaluates C6 for REF and CPU); C1 stays PASS (it ends at the read of the vector address); P2 not graded
+// MUTATION C6 stimulus red NMH_MUTATE=C6-OVL: the overlay-release part of C6 (S1 releases the boot overlay by a write to CIA-A, which this contrast sends to Chip memory at $0C2001 and $0C2201 through the variant word CIA): the CPU run writes the handler address to $6C, which hits no bank while the overlay is on, and the read-back at $6C is not the handler address; C6 reads FAIL; C1 stays PASS (it ends at the read of the variant word CIA); P2 not graded
 // MUTATION C7 stimulus red NMH_MUTATE=C7: the BLT run with HTOTAL = $E4 and BEAMCON0 = $00A0 written at S4.13 (variant words XREG1/XVAL1/XREG2/XVAL2; p.304-305: the line length changes from the write on, so the refresh accesses lie at other times than R); C7 reads FAIL; C1 stays PASS (the first difference by construction is the read of XREG1), as do C2, C3, C4, C6; P1 not graded. The NTSC run is not the C7 contrast: it measures 227 colour clocks on every line (NTSC-LINES), without the alternation p.23 prints
 // MUTATION BASIS none impossible NMH_MUTATE=-: unfalsifiable at this boundary: no register, list or data the program can write makes two requesters share one memory cycle on the port; BASIS counts 0 memory cycles with two accesses in every use on both cores
 // MUTATION P1 stimulus red NMH_MUTATE=P1: COMPARATOR CONTROL, not a priority contrast: BLT with item 5 = $5101,$FF00 (p.22: the Copper waits until line $51); P1 reads FAIL through the Copper's fetches (first mismatch: element 0, cycle 2988969 against 2987153 on both cores); P1-a, P1-b and every C line stay PASS. No priority contrast exists at this boundary: p.20 and p.275 put the Copper on the odd memory cycles and give it "priority over only the blitter and microprocessor", p.198 says the blitter would "steal every available Chip memory cycle", and no register, list word or data the program can write makes the blitter take a Copper slot; P1-b shows the demand, so a green P1 is not disjoint scheduling
-// MUTATION P1-a stimulus red NMH_MUTATE=P1-a: POPULATION CONTROL (a nonempty blit that ends before the stream): BLT with item 4 data $0100 (4 rows); P1-a reads FAIL; P1 not graded
-// MUTATION P1-b stimulus red NMH_MUTATE=P1-b: POPULATION CONTROL (removes the requester): BLT-NOCOP with BLIT = NO-OP (no blit in the unopposed run); P1-b reads FAIL; P1 not graded
+// MUTATION P1-a stimulus red NMH_MUTATE=P1-a: POPULATION CONTROL (a nonempty blit that ends inside the stream): BLT-NOCOP with item 4 data $0400 (16 rows); P1-a reads FAIL (the last access of the unopposed blit does not follow the last item-6 fetch of REF); P1-b stays PASS; P1 not graded
+// MUTATION P1-b stimulus red NMH_MUTATE=P1-b: POPULATION CONTROL (removes the requester): BLT-NOCOP with BLIT = NO-OP (no blit in the unopposed run); P1-b reads FAIL, and P1-a with it (P1-a takes the blit span from BLT-NOCOP); P1 not graded
 // MUTATION P1-b stimulus red NMH_MUTATE=P1-b-C1: PAIR GATE of P1-b: BLT-NOCOP with one NOP before S3 (prog_load_nop.s), so C1 fails for the pair BLT-NOCOP/REF; P1-b reads FAIL and C1 reads FAIL; P1 not graded; the other lines stay PASS
 // MUTATION P1-b stimulus red NMH_MUTATE=P1-b-C7: PAIR GATE of P1-b: BLT-NOCOP with the HTOTAL/BEAMCON0 writes of the C7 contrast at S4.13, so C7 fails for the pair BLT-NOCOP/REF; P1-b reads FAIL and C7 reads FAIL, C1 stays PASS; P1 not graded
-// MUTATION P2 stimulus red NMH_MUTATE=P2: COMPARATOR CONTROL, not a priority contrast: CPU with item 5 = $5101,$FF00 (p.22); P2 reads FAIL through the Copper's fetches (first mismatch: element 52, cycle 2958129 on both cores, item 5's first word $5101 against $5001); P2-a, P2-b and every C line stay PASS. No priority contrast exists at this boundary: p.20 and p.275 put the Copper on the odd memory cycles and give it "priority over only the blitter and microprocessor", p.196 puts the 68000 on the other parity, and no register, list word or data the program can write makes the 68000 take a Copper slot; P2-b shows the demand, so a green P2 is not disjoint scheduling
+// MUTATION P2 stimulus red NMH_MUTATE=P2: COMPARATOR CONTROL, red by construction, not a priority contrast: CPU with item 5 = $5101,$FF00 (p.22); P2 reads FAIL because the comparator compares the data of every Copper fetch and reads the word the mutation itself changed (first mismatch: element 52, cycle 2958129 on both cores, address $10168, item 5's first word $5101 against $5001 at the same cycle and address), not a fetch displaced in time; P1 and P4 are the controls whose first mismatches are fetches displaced in time; P2-a, P2-b and every C line stay PASS. No priority contrast exists at this boundary: p.20 and p.275 put the Copper on the odd memory cycles and give it "priority over only the blitter and microprocessor", p.196 puts the 68000 on the other parity, and no register, list word or data the program can write makes the 68000 take a Copper slot; P2-b shows the demand, so a green P2 is not disjoint scheduling
 // MUTATION P2-a stimulus red NMH_MUTATE=P2-a: POPULATION CONTROL (removes the requester): CPU with CPU = STOP (REF itself); P2-a reads FAIL; P2 not graded
 // MUTATION P2-b stimulus red NMH_MUTATE=P2-b: POPULATION CONTROL (removes the requester): CPU-NOCOP with CPU = STOP; P2-b reads FAIL; P2 not graded
 // MUTATION P2-b stimulus red NMH_MUTATE=P2-b-C1: PAIR GATE of P2-b: CPU-NOCOP with one NOP before S3, so C1 fails for the pair CPU-NOCOP/REF; P2-b reads FAIL and C1 reads FAIL; P2 not graded
 // MUTATION P2-b stimulus red NMH_MUTATE=P2-b-C7: PAIR GATE of P2-b: CPU-NOCOP with the writes of the C7 contrast at S4.13, so C7 fails for the pair CPU-NOCOP/REF; P2-b reads FAIL and C7 reads FAIL, C1 stays PASS; P2 not graded
-// MUTATION P3 stimulus red NMH_MUTATE=P3: COMPARATOR CONTROL, not a priority contrast: REF with item 5 = $5101,$FF00 against NOFIX (p.22); P3 reads FAIL through the Copper's fetches (first mismatch: element 52, cycle 2958129 on both cores, item 5's first word $5101 against $5001); P3r, P3-a, P3-b and every C line stay PASS. No priority contrast exists at this boundary: the pages place the Copper and these channels on disjoint slots (p.20 and p.275: the channels "use only the even-numbered memory cycles", the Copper only the odd ones), so no stimulus makes one take the other's slot
+// MUTATION P3 stimulus red NMH_MUTATE=P3: COMPARATOR CONTROL, red by construction, not a priority contrast: REF with item 5 = $5101,$FF00 against NOFIX (p.22); P3 reads FAIL because the comparator reads the word the mutation itself changed (first mismatch: element 52, cycle 2958129 on both cores, address $10168, item 5's first word $5101 against $5001 at the same cycle and address), not a fetch displaced in time; P3r, P3-a, P3-b and every C line stay PASS. No priority contrast exists inside P3's scope (disk, audio and sprite DMA and a display of four low-resolution planes): the pages place the Copper and these channels on disjoint slots (p.20 and p.275: the channels "use only the even-numbered memory cycles", the Copper only the odd ones; p.20 says it of "most low resolution display DMA access" and p.196 grants the 68000 alternate cycles only for "four or fewer low resolution bitplanes"), so no stimulus within this scope makes one take the other's slot; displays that take the Copper's slots (p.196, p.197) are outside P3 (see P6)
 // MUTATION P3-a stimulus red NMH_MUTATE=P3-a: POPULATION CONTROL (removes the channels): REF with FIX = none; P3-a reads FAIL; P3 not graded
 // MUTATION P3-b stimulus red NMH_MUTATE=P3-b: NOFIX with FIX = lowres (fixed fetches appear in the reference); P3-b reads FAIL; P3 not graded
 // MUTATION P3r none impossible NMH_MUTATE=-: unfalsifiable at this boundary: the Copper requests on a fixed cadence (four memory cycles per instruction, p.20, p.275) and refresh is fixed per line (FIG69), and no register, list or data the program can write moves a Copper fetch onto a refresh cycle; measured on both cores in 10 runs: 0 of 5762 Copper fetches in field F lie in a refresh cycle, and the item-6 fetches of NOFIX lie 16 clk_sys apart (507 times) or 24 clk_sys apart (4 times)
@@ -50,11 +53,14 @@
 // MUTATION P6-c stimulus red NMH_MUTATE=P6-c: POPULATION CONTROL (removes the requester): BLT-NOFIX with BLIT = NO-OP; P6-c reads FAIL; P6a not graded
 // MUTATION P6-c stimulus red NMH_MUTATE=P6-c-C1: PAIR GATE of P6-c: BLT-NOFIX with one NOP before S3, so C1 fails for the pair BLT-NOFIX/HIRES-REF; P6-c reads FAIL and C1 reads FAIL; P6a not graded
 // MUTATION P6-c stimulus red NMH_MUTATE=P6-c-C7: PAIR GATE of P6-c: BLT-NOFIX with the writes of the C7 contrast at S4.13, so C7 fails for the pair BLT-NOFIX/HIRES-REF; P6-c reads FAIL and C7 reads FAIL, C1 stays PASS; P6a not graded
-// MUTATION P6-d stimulus red NMH_MUTATE=P6-d: POPULATION CONTROL (moves the requester out of the interval): NOFIX with item 5 = $E001,$FF00; P6-d reads FAIL (0 of 0 item-6 fetches in W_stream(HIRES-LOAD)); P6a not graded
+// MUTATION P6-d stimulus red NMH_MUTATE=P6-d: POPULATION CONTROL (removes the display the Copper's requests meet): HIRES-REF with DMACON $86C0 (BPLEN clear, no bitplane DMA); P6-d reads FAIL (0 of the 512 item-6 fetches of NOFIX lie in the memory cycles of HIRES-REF's bitplane fetches, which do not exist); P6-a and P6-c read FAIL with it (HIRES-REF has no display lines and no bitplane fetches); P6a not graded; P6b stays PASS
 // MUTATION P6-d stimulus red NMH_MUTATE=P6-d-C1: PAIR GATE of P6-d: NOFIX with one NOP before S3, so C1 fails for the pair NOFIX/HIRES-REF; P6-d reads FAIL and C1 reads FAIL; P6a not graded
 // MUTATION P6-d stimulus red NMH_MUTATE=P6-d-C7: PAIR GATE of P6-d, not isolated: NOFIX is the run R is taken from, so its C7 holds by definition and the pair can fail C7 only through HIRES-REF; HIRES-REF with the writes of the C7 contrast at S4.13 fails C7 for the pairs of P6-d and of P6-c and for the pair HIRES-LOAD/HIRES-REF: P6-c, P6-d and C7 read FAIL; P6a and P6b not graded
 // MUTATION CJ-OVER-BLITTER stimulus red NMH_MUTATE=CJ-OVER-BLITTER: COMPARATOR CONTROL inherited from P4, not a priority contrast (the parts have none): BLT with AUD0PER = 200, P4 and P6a evaluated; P4 reads FAIL and CJ-OVER-BLITTER with it; P6a stays PASS
-// MUTATION CJ-STEALS stimulus red NMH_MUTATE=CJ-STEALS: COMPARATOR CONTROL inherited from P2, not a priority contrast (the parts have none): CPU with item 5 = $5101,$FF00, P1 and P2 evaluated; P2 reads FAIL and CJ-STEALS with it; P1 stays PASS
+// MUTATION CJ-STEALS stimulus red NMH_MUTATE=CJ-STEALS: COMPARATOR CONTROL inherited from P2, red by construction (P2's first mismatch is the changed word of item 5), not a priority contrast (the parts have none): CPU with item 5 = $5101,$FF00, P1 and P2 evaluated; P2 reads FAIL and CJ-STEALS with it; P1 stays PASS
+// MUTATION P1 implementation red make bltabovecop-test-fx68k and make bltabovecop-test-tg68k: the package against the private RTL copy of bltabovecop.patch, which serves the blitter before the Copper (agnus.v: the blitter's branch of the bus allocation above the Copper's, the Copper held off while the blitter requests, the blitter ignoring the Copper); every precondition reads PASS (P1-a, P1-b, P2-a, P2-b, P3-a, P3-b, P4-a, P4-b, P5-a, P6-a to P6-d, FIG69 and C1 to C7, BASIS) and P1 reads FAIL on both cores (0 Copper fetches in the blit's span against 514 in REF: element counts differ); the run prints 31 passed, 3 failed (P1, P6b, CJ-STEALS) on both cores
+// MUTATION P6b implementation red the same copy (make bltabovecop-test-fx68k, make bltabovecop-test-tg68k): P6-b holds (48 gaps in the span in which the stream and the blit are pending together) and P6b reads FAIL on both cores (each of the 48 gaps holds 0 item-6 fetches and 63 blitter accesses); P6a reads PASS (the display keeps its slots)
+// MUTATION CJ-STEALS implementation red the same copy (make bltabovecop-test-fx68k, make bltabovecop-test-tg68k): CJ-STEALS reads FAIL on both cores (conjunction of P1 FAIL, P2 PASS); CJ-OVER-BLITTER reads PASS (P4 PASS, P6a PASS)
 
 #include <algorithm>
 #include <cstdint>
@@ -77,6 +83,10 @@
 #define NMH_XSTR(x) NMH_STR(x)
 
 namespace {
+
+// the count-down of the C5 contrast costs a different number of clk_sys per iteration on each core, so its DELAY is per core
+constexpr uint16_t kDelayC5Fx68k = 11500, kDelayC5Tg68k = 17000;
+uint16_t c5_delay() { return std::string(NMH_XSTR(NANOMIG_CORE_NAME)) == "tg68k" ? kDelayC5Tg68k : kDelayC5Fx68k; }
 
 constexpr uint32_t kK0 = 0x10000, kL1 = 0x10100;
 constexpr uint32_t kBA = 0x20000, kBD = 0x28000;
@@ -145,6 +155,7 @@ struct Spec {
     uint16_t delay = 0;          // iterations of the S4.13 count-down loop (variant word)
     uint16_t xval1 = 0, xval2 = 0;                       // S4.13 register writes: values ...
     uint32_t xreg1 = 0xDFF1FE, xreg2 = 0xDFF1FE;         // ... and addresses (the no-op register by default)
+    uint32_t cia = 0xBFE001;                             // S1: address of CIA-A PRA (DDRA is 512 bytes above)
     bool hires() const { return fix == 2; }
     uint16_t dmacon_v() const {
         if (dmacon) return dmacon;
@@ -240,6 +251,7 @@ void place_image(nmh::NanomigHarness& h, const Spec& s) {
     m.l(kVT + 40, s.xreg1);
     m.w(kVT + 44, s.xval2);
     m.l(kVT + 46, s.xreg2);
+    m.l(kVT + 50, s.cia);
 }
 
 // ---- a run --------------------------------------------------------------------
@@ -437,6 +449,25 @@ Iv pre_span(const Run& r) {
         if (have && is_item6(a)) { w.hi = a.cycle; w.ok = true; break; }
     }
     return w;
+}
+
+// the request time of the blit: the fetch of item 4's second word in field F (the blit starts after it, so it does not depend on any arbitration)
+std::optional<uint64_t> item4_request(const Run& r) {
+    if (!r.hasF) return std::nullopt;
+    for (const auto& a : r.acc)
+        if (a.cycle >= r.fs && a.cycle <= r.fe && !a.is_write && a.word_addr * 2 == kL1 + kItem4 + 2) return a.cycle;
+    return std::nullopt;
+}
+
+// the start of beam line n of field F: the first refresh cycle of the n-th group counted from the group at the start of field F (SPECIFICATION.md 1.8);
+// it comes from the `refresh` output, which no arbitration moves (C7)
+std::optional<uint64_t> line_start(const Run& r, int n) {
+    if (!r.hasF) return std::nullopt;
+    auto g = refresh_groups(r);
+    int g0 = -1;
+    for (size_t i = 0; i < g.size(); ++i) if (g[i].front() <= r.fs) g0 = int(i);
+    if (g0 < 0 || size_t(g0 + n) >= g.size()) return std::nullopt;
+    return g[size_t(g0 + n)].front();
 }
 
 // "at least one fetch" of a fixed channel: two fetches at consecutive word addresses
@@ -683,6 +714,7 @@ std::vector<uint32_t> diff_reads(const Spec& a, const Spec& b) {
     if (a.xreg1 != b.xreg1) v.push_back(kVT + 42);
     if (a.xval2 != b.xval2) v.push_back(kVT + 44);
     if (a.xreg2 != b.xreg2) v.push_back(kVT + 48);
+    if (a.cia != b.cia) v.push_back(kVT + 50);
     if (a.blit != b.blit) v.push_back(kL1 + kItem4);
     if (a.blt_data != b.blt_data) v.push_back(kL1 + kItem4 + 2);
     if (a.item5 != b.item5) v.push_back(kL1 + kItem5);
@@ -857,8 +889,9 @@ void gP1(Ctx& cx, Checks& chk) {
     bool c6 = c6_run(blt) && c6_run(ref); g_c.add(6, c6, "P1");
     bool c7 = c7_run(blt, cx.R) && c7_run(ref, cx.R); g_c.add(7, c7, "P1");
     bool fig = cx.anchor.ok;
-    Iv wb = blit_span(blt), ws = stream_span(blt), wr = stream_span(ref);
-    bool p1a = wb.ok && ws.ok && wb.lo < ws.lo && wb.hi > ws.hi;
+    // P1-a takes both spans from runs in which the Copper-blitter arbitration is not in play: the blit of BLT-NOCOP (the Copper waiting) and the stream of REF (no blit)
+    Iv wb = blit_span(blt), wr = stream_span(ref), wn = blit_span(nc);
+    bool p1a = wn.ok && wr.ok && wn.lo < wr.lo && wn.hi > wr.hi;
     size_t n_dem = 0;
     if (wr.ok) n_dem = demand_count(nc, [](const Run& q, size_t i) { return (kMaskBlit & (1u << q.ch[i])) != 0; },
                                     ref, [](const Run& q, size_t i) { return is_item6(q.acc[i]); }, wr);
@@ -867,10 +900,10 @@ void gP1(Ctx& cx, Checks& chk) {
     PairGate pg = pair_gate(nc, ref, cx.R, "P1-b");
     bool p1b = wr.ok && pg.ok(fig) && bs.ok() && n_dem > 0;
     std::string a_dem = num(n_dem) + basis_text(bs);
-    std::string sa = num(wb.lo), sb = num(wb.hi), sc = num(ws.lo), sd = num(ws.hi);
+    std::string sa = num(wn.lo), sb = num(wn.hi), sc = num(wr.lo), sd = num(wr.hi);
     chk.expect(p1a,
-        "P1-a [p19,p20,p198]: the blit covers the stream -- the first access to BA or BD (cycle " + sa +
-        ") precedes the first item-6 fetch (cycle " + sc + ") and the last (cycle " + sb + ") follows the last item-6 fetch (cycle " + sd +
+        "P1-a [p19,p20,p198]: the blit covers the stream -- in BLT-NOCOP (the Copper waiting) the first access to BA or BD (cycle " + sa +
+        ") precedes the first item-6 fetch of REF (cycle " + sc + ") and the last (cycle " + sb + ") follows the last item-6 fetch of REF (cycle " + sd +
         ") [not graded -- precondition, no claim uid]");
     chk.expect(p1b,
         "P1-b [p19,p198]: the blitter demanded the Copper's slots -- in BLT-NOCOP (the Copper waiting) " + a_dem +
@@ -962,7 +995,8 @@ void gP3(Ctx& cx, Checks& chk) {
     bool c7 = c7_run(ref, cx.R) && c7_run(nof, cx.R); g_c.add(7, c7, "P3");
     bool fig = cx.anchor.ok;
     // P3-a
-    Iv ws = stream_span(ref);
+    // the interval and the stream's fetch times come from NOFIX (the Copper alone); the channels and the display lines come from REF
+    Iv ws = stream_span(nof);
     std::string missing, why3;
     bool p3a = fig && ws.ok && fixed_all(ref, ws, missing);
     if (!p3a) why3 = fig ? "channels without fetches: " + missing : "FIG69";
@@ -973,9 +1007,10 @@ void gP3(Ctx& cx, Checks& chk) {
             std::vector<uint64_t> st, pl;
             for (size_t i = 0; i < ref.acc.size(); ++i) {
                 if (ref.acc[i].cycle < ref.fs || ref.acc[i].cycle > ref.fe) continue;
-                if (is_item6(ref.acc[i])) st.push_back(ref.acc[i].cycle);
                 if (kMaskPlanes & (1u << ref.ch[i])) pl.push_back(ref.acc[i].cycle);
             }
+            for (const auto& a : nof.acc)
+                if (a.cycle >= nof.fs && a.cycle <= nof.fe && is_item6(a)) st.push_back(a.cycle);
             int lines = 0;
             for (int k = 0; k <= L.kmax && p3a; ++k) {
                 uint64_t lo = L.lo[size_t(k)], hi = L.hi[size_t(k)];
@@ -1002,7 +1037,7 @@ void gP3(Ctx& cx, Checks& chk) {
     bool p3b = run_ok(nof) && quiet == 0;
     std::string qn = num(quiet);
     pre(chk, fig, "P3-a", p3a,
-        std::string("P3-a [p20,p196,p275]: the channels ran while the Copper fetched -- over the stream's interval in REF each of the 17 fixed channels has fetches at consecutive addresses and every display line that the stream overlaps has a bitplane fetch between two stream fetches") +
+        std::string("P3-a [p20,p196,p275]: the channels ran while the Copper fetched -- over the interval of NOFIX's stream each of the 17 fixed channels has fetches at consecutive addresses in REF and every display line of REF that the stream overlaps has a bitplane fetch between two of NOFIX's stream fetches") +
         (p3a ? "" : " (unmet: " + why3 + ")") + " [not graded -- precondition, no claim uid]");
     chk.expect(p3b,
         "P3-b [p20,p275]: the reference is quiet -- NOFIX has " + qn + " accesses to bitplane, sprite, audio or disk data in field F [not graded -- precondition, no claim uid]");
@@ -1224,9 +1259,13 @@ void gP6(Ctx& cx, Checks& chk) {
         }
         if (stray != 0) { p6a = false; why6a = num(stray) + " item-6, BA or BD accesses in HIRES-REF"; }
     }
-    // P6-b: the span in which both requesters are pending, and the gaps inside it
+    // P6-b: the span in which both requesters are pending, and the gaps inside it. A requester is pending from its request time: the blit from the
+    // fetch of item 4's second word, the stream from the start of beam line $50 (item 5, p.22); neither depends on who wins a slot. The span ends when
+    // the first of them is served completely.
     Iv pend;
-    if (ss.ok && bs.ok) { pend.lo = std::max(ss.lo, bs.lo); pend.hi = std::min(ss.hi, bs.hi); pend.ok = pend.lo < pend.hi; }
+    auto req_blit = item4_request(h1);
+    auto req_stream = line_start(h1, 0x50);
+    if (req_blit && req_stream && ss.ok && bs.ok) { pend.lo = std::max(*req_blit, *req_stream); pend.hi = std::min(ss.hi, bs.hi); pend.ok = pend.lo < pend.hi; }
     std::vector<int> gaps;
     if (pend.ok && L1.ok)
         for (int k = 0; k <= L1.kmax; ++k)
@@ -1242,16 +1281,17 @@ void gP6(Ctx& cx, Checks& chk) {
     g_c.add(8, bs_c.ok(), "P6-c");
     PairGate pg_c = pair_gate(nf, h0, cx.R, "P6-c");
     bool p6c = sp.ok && pg_c.ok(fig) && bs_c.ok() && n_dem > 0;
-    // P6-d: the Copper wanted slots the display used -- measured in the unopposed run (NOFIX), over the stream's interval in HIRES-LOAD
+    // P6-d: the Copper wanted slots the display used -- measured in the unopposed run (NOFIX), over NOFIX's own stream interval
+    Iv su = stream_span(unf);
     size_t n_d = 0;
-    if (ss.ok) n_d = demand_count(unf, [](const Run& q, size_t i) { return is_item6(q.acc[i]); },
-                                  h0, [](const Run& q, size_t i) { return (kMaskPlanes & (1u << q.ch[i])) != 0; }, ss);
-    Basis bs_d = ss.ok ? basis_of(unf, h0, ss) : Basis();
+    if (su.ok) n_d = demand_count(unf, [](const Run& q, size_t i) { return is_item6(q.acc[i]); },
+                                  h0, [](const Run& q, size_t i) { return (kMaskPlanes & (1u << q.ch[i])) != 0; }, su);
+    Basis bs_d = su.ok ? basis_of(unf, h0, su) : Basis();
     g_c.add(8, bs_d.ok(), "P6-d");
     PairGate pg_d = pair_gate(unf, h0, cx.R, "P6-d");
-    bool p6d = ss.ok && pg_d.ok(fig) && bs_d.ok() && n_d > 0;
+    bool p6d = su.ok && pg_d.ok(fig) && bs_d.ok() && n_d > 0;
     size_t n_item6 = 0;
-    for (const auto& a : unf.acc) if (a.cycle >= ss.lo && a.cycle <= ss.hi && is_item6(a)) ++n_item6;
+    for (const auto& a : unf.acc) if (a.cycle >= su.lo && a.cycle <= su.hi && is_item6(a)) ++n_item6;
     std::string a_dem = num(n_dem) + basis_text(bs_c), li = num(uint64_t(lines_in));
     pre(chk, fig, "P6-a", p6a,
         "P6-a [p197,p60]: the display ran and the reference shows it alone -- in HIRES-REF the " + li +
@@ -1264,7 +1304,7 @@ void gP6(Ctx& cx, Checks& chk) {
         "P6-c [p198]: the blitter demanded the display's slots -- over lines $40 to $4F, in BLT-NOFIX " + a_dem +
         " accesses to BA and BD lie at the times of HIRES-REF's bitplane fetches" + pair_text(pg_c, fig) + " [not graded -- precondition, no claim uid]");
     chk.expect(p6d,
-        "P6-d [p19,p20,p197,p275]: the Copper wanted slots the display used -- in NOFIX (the Copper alone), over the stream's interval in HIRES-LOAD, " + num(n_d) +
+        "P6-d [p19,p20,p197,p275]: the Copper wanted slots the display used -- in NOFIX (the Copper alone), over NOFIX's own stream interval, " + num(n_d) +
         " of the " + num(n_item6) + " item-6 fetches lie in the memory cycles of HIRES-REF's bitplane fetches" + basis_text(bs_d) + pair_text(pg_d, fig) + " [not graded -- precondition, no claim uid]");
     // (a)
     auto ta = trace(h1, kMaskPlanes, wh), tb = trace(h0, kMaskPlanes, wh);
@@ -1452,10 +1492,11 @@ int real_main(int argc, char** argv) {
         else if (mv == "C2") { g1 = true; BLT.dmacon = 0x83FF; BLT.dmacon_decl = 0x87FF; }
         else if (mv == "C3") { g1 = true; BLT.loop = true; }
         else if (mv == "C4") { g1 = true; BLT.last_wait = true; }
-        else if (mv == "C5") { g2 = true; CPU.delay = 11500; }
+        else if (mv == "C5") { g2 = true; CPU.delay = c5_delay(); }
         else if (mv == "C6") { g2 = true; CPU.vec_wrong = true; }
+        else if (mv == "C6-OVL") { g2 = true; CPU.cia = 0x0C2001; }
         else if (mv == "P1") { g1 = true; BLT.item5 = 0x5101; }
-        else if (mv == "P1-a") { g1 = true; BLT.blt_data = 0x0100; }
+        else if (mv == "P1-a") { g1 = true; cx.specs["BLT-NOCOP"].blt_data = 0x0400; }
         else if (mv == "P1-b") { g1 = true; cx.specs["BLT-NOCOP"].blit = false; }
         else if (mv == "P2") { g2 = true; CPU.item5 = 0x5101; }
         else if (mv == "P2-a") { g2 = true; CPU.loop = false; }
@@ -1475,7 +1516,7 @@ int real_main(int argc, char** argv) {
         else if (mv == "P6-a-planes") { g6 = true; H0.bplcon0 = 0xB200; }
         else if (mv == "P6-b") { g6 = true; H1.blt_data = 0x0040; }
         else if (mv == "P6-c") { g6 = true; cx.specs["BLT-NOFIX"].blit = false; }
-        else if (mv == "P6-d") { g6 = true; NOFIX.item5 = 0xE001; }
+        else if (mv == "P6-d") { g6 = true; H0.dmacon = 0x86C0; }
         // the pair gates of the demand counts: the demand run with one NOP before S3 (C1), or with the writes of the C7 contrast (C7)
         else if (mv == "P1-b-C1") { g1 = true; cx.specs["BLT-NOCOP"].bin = "prog_load_nop.bin"; }
         else if (mv == "P1-b-C7") { g1 = true; late_htotal(cx.specs["BLT-NOCOP"]); }

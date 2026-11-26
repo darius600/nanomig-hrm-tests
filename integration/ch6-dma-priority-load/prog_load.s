@@ -7,7 +7,7 @@
 ;   FIXTURE_MUTANT  the stored fixture constant is $DEAD instead of $BEEF
 ;   LITERAL        COP1LC = L1 is written at S4.7, before Copper DMA is on
 ;   C1NOP          one NOP before S3
-;   HTOT           HTOTAL = $E4 and BEAMCON0 = $00A0 written at S1
+;   HTOT           HTOTAL = $E4 and BEAMCON0 = $00A0 written at S1 (VTOTAL = $0137 is written at S1 in every run)
 
         include "nanomig.i"
 
@@ -19,6 +19,7 @@ COP1LCH         equ $080
 COP2LCH         equ $084
 COPJMP2         equ $08A
 HTOTAL          equ $1C0
+VTOTAL          equ $1C8
 BEAMCON0        equ $1DC
 DIWSTRT         equ $08E
 DIWSTOP         equ $090
@@ -54,6 +55,7 @@ VT_XVAL1        equ VT+38       ; S4.13: value written to the register whose add
 VT_XREG1        equ VT+40       ; long
 VT_XVAL2        equ VT+44
 VT_XREG2        equ VT+46       ; long
+VT_CIA          equ VT+50       ; long: address of CIA-A PRA ($BFE001); DDRA is 512 bytes above
 L0              equ $10000
 L1              equ $10100
 S_BASE          equ $60000
@@ -72,10 +74,12 @@ HANDLER         equ PROGRAM_ORG+$400
                 org PROGRAM_ORG
 start:
 ; ---- S1
-                move.b  #3,$BFE201              ; CIA-A: OVL and LED are outputs
-                move.b  #0,$BFE001              ; OVL low: Chip memory at $000000
+                movea.l VT_CIA,a1               ; the CIA-A register pair, PRA at $BFE001 (a contrast points it elsewhere)
+                move.b  #3,$200(a1)             ; DDRA ($BFE201): OVL and LED are outputs
+                move.b  #0,(a1)                 ; PRA: OVL low: Chip memory at $000000
                 lea     CUSTOM,a6
                 move.w  #$2700,sr
+                move.w  #$0137,VTOTAL(a6)       ; PAL: highest numbered vertical line 311; used only while VARBEAMEN = 1
                 ifd     HTOT
                 move.w  #$00E4,HTOTAL(a6)
                 move.w  #$00A0,BEAMCON0(a6)     ; VARBEAMEN, PAL

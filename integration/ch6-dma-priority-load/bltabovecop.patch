@@ -1,0 +1,53 @@
+--- a/agnus.v
++++ b/agnus.v
+@@ -228,6 +228,18 @@
+ 		dbwe = 0;
+ 		refresh = 0;
+ 	end
++	else if (dma_blt && bls_cnt!=BLS_CNT_MAX) begin
++		// private copy: the blitter is served before the copper
++		cpu_custom = 0;
++		dbr = 1;
++		ack_cop = 0;
++		ack_blt = 1;
++		ack_spr = 0;
++		address_out = address_blt;
++		reg_address = reg_address_blt;
++		dbwe = we_blt;
++		refresh = 0;
++	end
+ 	else if (dma_cop) begin
+ 		// bus allocated to copper
+ 		cpu_custom = 0;
+@@ -240,18 +252,6 @@
+ 		dbwe = 0;
+ 		refresh = 0;
+ 	end
+-	else if (dma_blt && bls_cnt!=BLS_CNT_MAX) begin
+-		// bus allocated to blitter
+-		cpu_custom = 0;
+-		dbr = 1;
+-		ack_cop = 0;
+-		ack_blt = 1;
+-		ack_spr = 0;
+-		address_out = address_blt;
+-		reg_address = reg_address_blt;
+-		dbwe = we_blt;
+-		refresh = 0;
+-	end
+ 	else begin
+ 		// bus not allocated by agnus
+ 		cpu_custom = 1;
+@@ -304,10 +304,10 @@
+ //copper dma is enabled only when any higher priority dma channel is inactive
+ //copper uses dma slots which can be optionally assigned only to bitplane dma (also to blitter but it has lower priority than copper)
+ //it is ok to generate this signal form bitplane dma signal only
+-wire ena_cop = ~dma_bpl;
++wire ena_cop = ~dma_bpl & ~(dma_blt && bls_cnt!=BLS_CNT_MAX); // private copy: the blitter blocks the copper
+ //dma enable for blitter tells the blitter that no higher priority dma channel is using the bus
+ //since blitter has the lowest priority and can use any dma slot (even and odd) all other dma channels block blitter activity
+-wire ena_blt = ~(dma_ref | dma_dsk | dma_aud | dma_spr | dma_bpl | dma_cop) && bls_cnt!=BLS_CNT_MAX ? 1'b1 : 1'b0;
++wire ena_blt = ~(dma_ref | dma_dsk | dma_aud | dma_spr | dma_bpl) && bls_cnt!=BLS_CNT_MAX ? 1'b1 : 1'b0; // private copy: the copper no longer blocks the blitter
+ 
+ wire  [8:0] hpos;      //alternative horizontal beam counter
+ wire [10:0] vpos;      //vertical beam counter
