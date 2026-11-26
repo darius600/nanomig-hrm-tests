@@ -181,7 +181,7 @@ In every case the Copper neither stopped nor continued the list it was running b
 
 `lc1b` and `lc2b` on this A500 equal the OCS reference image of vAmigaTS, line for line, and, like the ECS photograph, do not separate "the later strobe wins" from the OR: their lists' addresses OR to the COP2LC list's address.
 
-A commercial game, Batman The Movie, was loaded seven times and its loading picture captured: in two loads the figure was golden-brown instead of grey, in five grey (one of those captures probably aborted early); the observer also reported gold for one load that was not captured, and for another whose capture shows grey. The strobes of the game were not identified, so the page draws no weight from it.
+A commercial game, Batman The Movie, had its loading picture captured in seven loads: golden-brown instead of grey in two, grey in five (one of those captures probably aborted early); for an eighth load, not captured, the observer reported gold, and also for one load whose capture shows grey. The strobes of the game were not identified, so the page draws no weight from it.
 
 The limits: one machine with OCS Agnus 8371; ECS Agnus is not measured (an A500+ is to follow), nor is AGA.
 
@@ -198,7 +198,7 @@ This is the mechanism behind WinUAE, vAmiga and Copperline starting at COP2LC af
 
 ## Decision
 
-**The A500 contradicts the option below on two pending strobes.** With the frame start's restart and a COPJMP2 pending, or with both CPU strobes pending, the A500 starts the Copper at COP1LC \| COP2LC, not at the later strobe's register (*What an A500 shows*); the change that matches the A500 and this page's runs is the OR of the two pending strobes at the reload cycle, given under *Effort*. For the package's lists the option below and the OR give the same first fetches.
+**The A500 contradicts the option below on two pending strobes.** With the frame start's restart and a COPJMP2 pending, or with both CPU strobes pending, the A500 starts the Copper at COP1LC \| COP2LC, not at the later strobe's register (*What an A500 shows*); the change that matches the A500 and the checks that close this page is the OR of the two pending strobes at the reload cycle, given under *Effort*. For the package's lists the option below and the OR give the same first fetches.
 
 **One option: let a jump strobe clear the other strobe's pending latch, so the later strobe decides.** In lines 250–266:
 
