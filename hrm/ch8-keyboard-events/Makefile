@@ -24,6 +24,15 @@ ifneq ($(MUT),)
 VERILATOR_FLAGS += -CFLAGS -D$(MUT)=1
 endif
 
+# Newer hid.v has a keyboard FIFO with two inputs the older one lacks:
+# keyboard_ack (the board's CIA-A raises it when the CPU reads SDR, see
+# minimig-aga/ciaa.v) and vsync_n (the FIFO's timeout clock). The same test
+# source builds against both; when the hid.v in use declares keyboard_ack the
+# harness is told so and drives both ports.
+ifneq ($(shell grep -c 'input[[:space:]]*keyboard_ack' $(SRC_DIR)/hid.v),0)
+VERILATOR_FLAGS += -CFLAGS -DHID_HAS_KEYBOARD_ACK=1
+endif
+
 CPP_TEST = test_$(TOP_MODULE).cpp
 
 .PHONY: all test clean

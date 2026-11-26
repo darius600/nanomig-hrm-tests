@@ -257,6 +257,13 @@ public:
         dut->data_in = 0;
         dut->db9_port = 0;
         dut->iack = 0;
+#ifdef HID_HAS_KEYBOARD_ACK
+        // Ports of the keyboard-FIFO hid.v. The board top wires vsync_n to its
+        // vertical sync (idle = 1: no timeout edge) and keyboard_ack to CIA-A's
+        // `!reset && sdr && !wr` (minimig-aga/ciaa.v), a CPU read of SDR.
+        dut->keyboard_ack = 0;
+        dut->vsync_n = 1;
+#endif
         do_reset();
     }
     ~Harness() { delete dut; }
@@ -285,6 +292,18 @@ public:
         tick(); tick();
     }
 
+    // The CPU's read of CIA-A SDR that takes the key hid is holding (the
+    // keyboard-FIFO hid.v sends the next key only after that read). Called
+    // when the test is done with the previous key's outputs.
+    void consume_pending_key() {
+#ifdef HID_HAS_KEYBOARD_ACK
+        dut->keyboard_ack = 1;
+        tick();
+        dut->keyboard_ack = 0;
+        tick();
+#endif
+    }
+
     // Drives one CMD-1 keyboard byte through hid's MCU-facing protocol:
     // a start byte (selects command 1, resets `state` to 0 -- hid.v:84-86)
     // then the data byte itself (the event, accepted at hid.v:100-104 when
@@ -296,6 +315,7 @@ public:
     // the modifier latch this call just wrote, on the very next edge. See
     // the header's HARNESS-CONSTRUCTION FACT note.
     void key_event(uint8_t code7bit, bool released) {
+        consume_pending_key();
         uint8_t byte = (released ? 0x80 : 0x00) | (code7bit & 0x7f);
         dut->data_in = 0x01;           // CMD 1: keyboard data
         dut->data_in_start = 1;

@@ -9,6 +9,14 @@ TOP := sysctrl
 # not have to search relative to an unrelated CWD.
 SRC := $(NANOMIG)/src/misc/sysctrl.v
 MENU_ROM := $(NANOMIG)/src/misc/amiga_xml.hex
+# Newer NanoMig trees do not ship amiga_xml.hex; upstream's build derives it
+# from misc/amiga.xml (src/scripts/update_xml.tcl: filter for a board, gzip,
+# one hex byte per line). amiga_xml_hex.py is the same conversion. The result
+# is written into OBJ_DIR, never into the RTL tree. A tree that ships the
+# file keeps the plain copy.
+MENU_XML := $(NANOMIG)/src/misc/amiga.xml
+HAVE_MENU_ROM := $(wildcard $(MENU_ROM))
+PYTHON3 ?= python3
 TEST_SRC := test_ch1-cpu-options.cpp
 OBJ_DIR := obj_dir
 TEST_BIN := $(OBJ_DIR)/V$(TOP)
@@ -40,7 +48,11 @@ build: $(TEST_BIN)
 test: $(SRC) $(TEST_SRC) Makefile
 	rm -rf $(OBJ_DIR)
 	$(VERILATOR) $(FLAGS) --Mdir $(OBJ_DIR) --top-module $(TOP) $(SRC) $(TEST_SRC)
+ifneq ($(HAVE_MENU_ROM),)
 	cp $(MENU_ROM) $(OBJ_DIR)/amiga_xml.hex
+else
+	$(PYTHON3) amiga_xml_hex.py $(MENU_XML) $(OBJ_DIR)/amiga_xml.hex
+endif
 	cd $(OBJ_DIR) && ./V$(TOP)
 
 clean:

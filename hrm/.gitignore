@@ -2,3 +2,4 @@ obj_dir/
 *.vcd
 *.py
 out*.txt
+!ch1-cpu-options/amiga_xml_hex.py
