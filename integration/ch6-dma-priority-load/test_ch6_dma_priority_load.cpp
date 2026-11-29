@@ -23,7 +23,7 @@
 // MUTATION C7 stimulus red NMH_MUTATE=C7: the BLT run with HTOTAL = $E4 and BEAMCON0 = $00A0 written at S4.13 (variant words XREG1/XVAL1/XREG2/XVAL2; p.304-305: the line length changes from the write on, so the refresh accesses lie at other times than R); C7 reads FAIL; C1 stays PASS (the first difference by construction is the read of XREG1), as do C2, C3, C4, C6; P1 not graded. The NTSC run is not the C7 contrast: it measures 227 colour clocks on every line (NTSC-LINES), without the alternation p.23 prints
 // MUTATION BASIS none impossible NMH_MUTATE=-: unfalsifiable at this boundary: no register, list or data the program can write makes two requesters share one memory cycle on the port; BASIS counts 0 memory cycles with two accesses in every use on both cores
 // MUTATION P1 stimulus red NMH_MUTATE=P1: COMPARATOR CONTROL, not a priority contrast: BLT with item 5 = $5101,$FF00 (p.22: the Copper waits until line $51); P1 reads FAIL through the Copper's fetches (first mismatch: element 0, cycle 2988969 against 2987153 on both cores); P1-a, P1-b and every C line stay PASS. No priority contrast exists at this boundary: p.20 and p.275 put the Copper on the odd memory cycles and give it "priority over only the blitter and microprocessor", p.198 says the blitter would "steal every available Chip memory cycle", and no register, list word or data the program can write makes the blitter take a Copper slot; P1-b shows the demand, so a green P1 is not disjoint scheduling
-// MUTATION P1-a stimulus red NMH_MUTATE=P1-a: POPULATION CONTROL (a nonempty blit that ends inside the stream): BLT-NOCOP with item 4 data $0400 (16 rows); P1-a reads FAIL (the last access of the unopposed blit does not follow the last item-6 fetch of REF); P1-b stays PASS; P1 not graded
+// MUTATION P1-a stimulus red NMH_MUTATE=P1-a: POPULATION CONTROL (a blit that ends before the stream): BLT and BLT-NOCOP with item 4 data $043C (16 rows of 60 words); both blits end at cycle 2987137, before REF's first item-6 fetch (cycle 2987153), and P1-a reads FAIL; P1-b reads FAIL with it (no BA or BD access lies at the time of an item-6 fetch of REF); P1 not graded; 9 passed 2 failed on both cores. No item 4 data gives a blit of BLT that ends inside the stream: with $043D (16 rows of 61 words) the blit of BLT ends at cycle 2995473, after REF's last item-6 fetch (cycle 2995361), so a shorter blit of BLT-NOCOP alone ($0400) fails only the BLT-NOCOP part
 // MUTATION P1-b stimulus red NMH_MUTATE=P1-b: POPULATION CONTROL (removes the requester): BLT-NOCOP with BLIT = NO-OP (no blit in the unopposed run); P1-b reads FAIL, and P1-a with it (P1-a takes the blit span from BLT-NOCOP); P1 not graded
 // MUTATION P1-b stimulus red NMH_MUTATE=P1-b-C1: PAIR GATE of P1-b: BLT-NOCOP with one NOP before S3 (prog_load_nop.s), so C1 fails for the pair BLT-NOCOP/REF; P1-b reads FAIL and C1 reads FAIL; P1 not graded; the other lines stay PASS
 // MUTATION P1-b stimulus red NMH_MUTATE=P1-b-C7: PAIR GATE of P1-b: BLT-NOCOP with the HTOTAL/BEAMCON0 writes of the C7 contrast at S4.13, so C7 fails for the pair BLT-NOCOP/REF; P1-b reads FAIL and C7 reads FAIL, C1 stays PASS; P1 not graded
@@ -889,9 +889,10 @@ void gP1(Ctx& cx, Checks& chk) {
     bool c6 = c6_run(blt) && c6_run(ref); g_c.add(6, c6, "P1");
     bool c7 = c7_run(blt, cx.R) && c7_run(ref, cx.R); g_c.add(7, c7, "P1");
     bool fig = cx.anchor.ok;
-    // P1-a takes both spans from runs in which the Copper-blitter arbitration is not in play: the blit of BLT-NOCOP (the Copper waiting) and the stream of REF (no blit)
+    // P1-a takes its spans from runs in which the Copper-blitter arbitration is not in play: the blit of BLT-NOCOP (the Copper waiting) and the stream of REF (no blit);
+    // it also asks that the blit of BLT, the population P1 compares, covers REF's stream (BLT's blit is never shorter than BLT-NOCOP's: the arbitration can only lengthen it)
     Iv wb = blit_span(blt), wr = stream_span(ref), wn = blit_span(nc);
-    bool p1a = wn.ok && wr.ok && wn.lo < wr.lo && wn.hi > wr.hi;
+    bool p1a = wn.ok && wr.ok && wn.lo < wr.lo && wn.hi > wr.hi && wb.ok && wb.lo < wr.lo && wb.hi > wr.hi;
     size_t n_dem = 0;
     if (wr.ok) n_dem = demand_count(nc, [](const Run& q, size_t i) { return (kMaskBlit & (1u << q.ch[i])) != 0; },
                                     ref, [](const Run& q, size_t i) { return is_item6(q.acc[i]); }, wr);
@@ -904,7 +905,7 @@ void gP1(Ctx& cx, Checks& chk) {
     chk.expect(p1a,
         "P1-a [p19,p20,p198]: the blit covers the stream -- in BLT-NOCOP (the Copper waiting) the first access to BA or BD (cycle " + sa +
         ") precedes the first item-6 fetch of REF (cycle " + sc + ") and the last (cycle " + sb + ") follows the last item-6 fetch of REF (cycle " + sd +
-        ") [not graded -- precondition, no claim uid]");
+        "), and so do those of BLT (cycles " + num(wb.lo) + " and " + num(wb.hi) + ") [not graded -- precondition, no claim uid]");
     chk.expect(p1b,
         "P1-b [p19,p198]: the blitter demanded the Copper's slots -- in BLT-NOCOP (the Copper waiting) " + a_dem +
         " accesses to BA and BD lie at the times of REF's item-6 fetches" + pair_text(pg, fig) + " [not graded -- precondition, no claim uid]");
@@ -1496,7 +1497,7 @@ int real_main(int argc, char** argv) {
         else if (mv == "C6") { g2 = true; CPU.vec_wrong = true; }
         else if (mv == "C6-OVL") { g2 = true; CPU.cia = 0x0C2001; }
         else if (mv == "P1") { g1 = true; BLT.item5 = 0x5101; }
-        else if (mv == "P1-a") { g1 = true; cx.specs["BLT-NOCOP"].blt_data = 0x0400; }
+        else if (mv == "P1-a") { g1 = true; BLT.blt_data = 0x043C; cx.specs["BLT-NOCOP"].blt_data = 0x043C; }
         else if (mv == "P1-b") { g1 = true; cx.specs["BLT-NOCOP"].blit = false; }
         else if (mv == "P2") { g2 = true; CPU.item5 = 0x5101; }
         else if (mv == "P2-a") { g2 = true; CPU.loop = false; }
